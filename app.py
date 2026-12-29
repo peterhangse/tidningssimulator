@@ -203,29 +203,31 @@ def save_frontpage():
 
 @app.route("/list-saved")
 def list_saved():
-    """List all saved frontpages with slot data for rendering, sorted by date (newest first)."""
+    """List saved frontpages with slot data for rendering, newest first.
+
+    ?antal=60 returns the 60 newest and &fore=<mtime> the ones older than that,
+    so only the files that are shown have to be opened.
+    """
+    count = request.args.get("antal", type=int)
+    before = request.args.get("fore", type=float)
+    with os.scandir(SAVED_DIR) as entries:
+        saved = [(e.stat().st_mtime, e.name) for e in entries if e.name.endswith(".json")]
+    saved = sorted((s for s in saved if before is None or s[0] < before), reverse=True)
+
     files = []
-    for f in os.listdir(SAVED_DIR):
-        if f.endswith(".json"):
-            filepath = os.path.join(SAVED_DIR, f)
-            try:
-                mtime = os.path.getmtime(filepath)
-                with open(filepath, 'r', encoding='utf-8') as fp:
-                    data = json.load(fp)
-                    group_name = data.get("groupName", "Okänd")
-                    slots = data.get("slots", {})
-                    tidning = data.get("tidning", "blt")
-                files.append({
-                    "filename": f,
-                    "groupName": group_name,
-                    "mtime": mtime,
-                    "slots": slots,
-                    "tidning": tidning
-                })
-            except (json.JSONDecodeError, IOError):
-                files.append({"filename": f, "groupName": "Okänd", "mtime": 0, "slots": {}})
-    # Sort by modification time, newest first
-    files.sort(key=lambda x: x["mtime"], reverse=True)
+    for mtime, name in saved[:count]:
+        try:
+            with open(os.path.join(SAVED_DIR, name), "r", encoding="utf-8") as fp:
+                data = json.load(fp)
+        except (json.JSONDecodeError, IOError):
+            data = {}
+        files.append({
+            "filename": name,
+            "groupName": data.get("groupName", "Okänd"),
+            "mtime": mtime,
+            "slots": data.get("slots", {}),
+            "tidning": data.get("tidning", "blt"),
+        })
     return jsonify(files)
 
 

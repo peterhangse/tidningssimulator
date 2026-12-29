@@ -6,6 +6,7 @@
  *
  *   POST /save        sparar en förstasida            (app.py: save_frontpage)
  *   GET  /list-saved  listar sparade förstasidor      (app.py: list_saved)
+ *                     ?antal=60 ger de 60 senaste, &fore=<mtime> de som är äldre
  *
  * Svaren har exakt samma form som Flask-serverns, så static/script.js och
  * templates/index.html fungerar utan ändringar. Filen laddas bara i Firebase-bygget
@@ -117,17 +118,19 @@
     return jsonSvar({ success: true, filename: filnamn });
   }
 
-  async function listaSparade() {
-    const fraga = {
-      structuredQuery: {
-        from: [{ collectionId: SAMLING }],
-        orderBy: [{ field: { fieldPath: 'mtime' }, direction: 'DESCENDING' }],
-      },
+  async function listaSparade(sok) {
+    const structuredQuery = {
+      from: [{ collectionId: SAMLING }],
+      orderBy: [{ field: { fieldPath: 'mtime' }, direction: 'DESCENDING' }],
     };
+    if (sok.has('antal')) structuredQuery.limit = Number(sok.get('antal'));
+    if (sok.has('fore')) {
+      structuredQuery.startAt = { values: [{ doubleValue: Number(sok.get('fore')) }], before: false };
+    }
     const svar = await vanligFetch(`${BAS}:runQuery?key=${NYCKEL}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(fraga),
+      body: JSON.stringify({ structuredQuery }),
     });
     if (!svar.ok) throw new Error(`Firestore svarade ${svar.status}`);
     const rader = await svar.json();
@@ -155,7 +158,7 @@
     if (url.origin === window.location.origin) {
       const metod = ((init && init.method) || 'GET').toUpperCase();
       if (url.pathname === '/save' && metod === 'POST') return spara(init);
-      if (url.pathname === '/list-saved' && metod === 'GET') return listaSparade();
+      if (url.pathname === '/list-saved' && metod === 'GET') return listaSparade(url.searchParams);
     }
     return vanligFetch(resurs, init);
   };

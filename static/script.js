@@ -179,7 +179,8 @@ function showToast(message, type = 'success') {
 
 function getSlotConfig() {
   const slots = {};
-  for (const slot of document.querySelectorAll('.slot')) {
+  // Bara framsidan man bygger: miniatyrerna i vyn med sparade framsidor saknar data-slot
+  for (const slot of document.querySelectorAll('.slot[data-slot]')) {
     const slotId = slot.dataset.slot;
     const articleId = slot.dataset.articleId || null;
     slots[slotId] = articleId;
@@ -192,6 +193,9 @@ async function saveFrontpage() {
   if (!groupName) { showToast('Ange ett gruppnamn först!', 'error'); return; }
   
   showToast('Sparar framsida...', 'info');
+  // Ett dubbelklick ska inte ge två sparade framsidor
+  const saveButton = document.getElementById('saveBtn');
+  if (saveButton) saveButton.disabled = true;
   
   try {
     const data = { 
@@ -214,6 +218,8 @@ async function saveFrontpage() {
   } catch (error) { 
     console.error('Save error', error); 
     showToast('Kunde inte spara', 'error'); 
+  } finally {
+    if (saveButton) saveButton.disabled = false;
   }
 }
 

@@ -12,5 +12,5 @@
   eller medvetet via `tools/bundle.py`.
 - `data/articles.json` är ett dict-format — spara inte ner det som ren lista
   utan att ändra `app.py`.
-- Inga automatiska tester: verifiera manuellt (bygge → save → list-saved →
-  print).
+- Kör `python -m unittest discover tests` och `node --test`. Verifiera sedan
+  gränssnittet manuellt (bygge → save → list-saved → print).

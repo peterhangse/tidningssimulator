@@ -18,7 +18,7 @@ import sys
 ROT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UT = os.path.join(ROT, "public")
 SKRIPT = '<script src="/static/script.js'
-LAGRING = '<script src="/static/firebase-lagring.js"></script>\n    '
+LAGRING = '<script src="/static/firebase-lagring.js?v={v}"></script>\n    '
 
 sys.path.insert(0, ROT)
 from app import app  # noqa: E402
@@ -32,7 +32,9 @@ def main():
 
     if html.count(SKRIPT) != 1:
         sys.exit("Hittar inte script.js i startsidan, mallen har ändrats")
-    html = html.replace(SKRIPT, LAGRING + SKRIPT)
+    # Samma version som script.js, så att webbläsaren inte blandar gamla och nya filer
+    version = html.split(SKRIPT)[1].split('"')[0].removeprefix("?v=")
+    html = html.replace(SKRIPT, LAGRING.format(v=version) + SKRIPT)
 
     if os.path.isdir(UT):
         shutil.rmtree(UT)

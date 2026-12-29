@@ -29,6 +29,9 @@ jobs:
       # Bygget (tools/bygg_firebase.py) renderar startsidan med Flask
       - run: pip install -r requirements.txt
 
+      - run: python -m unittest discover tests
+      - run: node --test
+
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: projects/558290029493/locations/global/workloadIdentityPools/github/providers/github

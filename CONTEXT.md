@@ -30,6 +30,7 @@ data/articles.json        — artikelposter i DICT-format (inte lista) med
                             bullet-array
 saved/                    — lagrade forstsidor (json-filer)
 tools/bundle.py           — esbuild-wrapper
+tests/                    — prov av servern (unittest) och Firebase-lagringen (node)
 docs/PRD.md               — produktkrav
 Tidningssimulator.py      — tom 0-byte fil (arv)
 README.md                 — beskriver demo + weasyprint-PDF (utan att stämma)
@@ -40,7 +41,10 @@ README.md                 — beskriver demo + weasyprint-PDF (utan att stämma)
 1. `GET /` renderar UI. Användaren väljer artikel → drar till förstasidesgrid
    (gbgh). Anpassar titel/överskrift.
 2. `POST /save` validerar och sparar som `saved/`-JSON.
-3. `GET /list-saved` visar sparade nummer. "Skriv ut" = client-print.
+3. `GET /list-saved` visar sparade nummer. "Skriv ut" = client-print. Vyn hämtar 60
+   i taget med `?antal=60&fore=<mtime>` ("Visa fler"), eftersom varje framsida är en
+   läsning i Firestore och tar tid att rita. Gruppnamnen skrivs av besökarna och
+   går genom `esc()` i `templates/index.html` innan de hamnar i HTML.
 
 ## Köra / deploya
 

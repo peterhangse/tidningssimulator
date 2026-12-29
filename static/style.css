@@ -4494,6 +4494,15 @@ body.blt-original .modal-label {
     border-color: #e94560;
 }
 
+.admin-more {
+    display: block;
+    margin: 24px auto 0;
+}
+
+.admin-more.hidden {
+    display: none;
+}
+
 #adminCount {
     font-size: 0.9rem;
     color: rgba(255,255,255,0.6);

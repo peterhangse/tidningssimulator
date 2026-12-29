@@ -391,6 +391,7 @@
             <div class="admin-grid" id="adminGrid">
                 <!-- Graphical thumbnails will be populated here -->
             </div>
+            <button id="adminMore" class="admin-text-toggle admin-more hidden">Visa fler</button>
         </div>
         <!-- Expanded view modal -->
         <div class="admin-expanded hidden" id="adminExpanded">
@@ -421,11 +422,21 @@
         const expandedNext = document.getElementById('adminExpandedNext');
         const expandedCounter = document.getElementById('adminExpandedCounter');
         const textToggle = document.getElementById('adminTextToggle');
+        const moreBtn = document.getElementById('adminMore');
+        
+        // Varje framsida är en läsning i databasen och tar tid att rita, så de hämtas i omgångar
+        const PER_OMGANG = 60;
         
         let savedFiles = [];
+        let hasMore = false;
         let currentExpandedIndex = 0;
         let allArticles = [];
         let isTextView = false;
+        
+        // Gruppnamnen skrivs av besökarna och får aldrig tolkas som HTML
+        function esc(text) {
+            return String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
         
         function capitalize(str) { return str ? str.charAt(0).toUpperCase() + str.slice(1) : ''; }
         
@@ -502,7 +513,7 @@
                 <div class="slot-content">
                     <div class="article-display huvudnyhet-display">
                         <div class="hero-image-container">
-                            <img class="hero-image" src="${article.image}" alt="${article.headline}">
+                            <img class="hero-image" loading="lazy" src="${article.image}" alt="${article.headline}">
                             <div class="headline-overlay">
                                 <h3><span>${article.headline}</span></h3>
                                 <span class="huvudnyhet-page">${page}</span>
@@ -552,7 +563,7 @@
                 <div class="slot-content">
                     <div class="article-display citat-display">
                         <blockquote class="citat-text">${article.quote || article.headline}</blockquote>
-                        <img class="citattecken" src="/static/images/citattecken.1.jpeg" alt="">
+                        <img class="citattecken" loading="lazy" src="/static/images/citattecken.1.jpeg" alt="">
                         <p class="citat-sender">${article.quoteSender || ''}</p>
                         <p class="article-page">${page}</p>
                     </div>
@@ -678,22 +689,43 @@
             showExpanded(currentExpandedIndex);
         }
         
+        async function fetchSaved(before) {
+            const res = await fetch(`/list-saved?antal=${PER_OMGANG}` + (before ? `&fore=${before}` : ''));
+            if (!res.ok) throw new Error(`Servern svarade ${res.status}`);
+            const files = await res.json();
+            hasMore = files.length === PER_OMGANG;
+            return files.map(f => ({ ...f, groupName: esc(f.groupName), filename: esc(f.filename) }));
+        }
+        
         async function loadAndRenderGrid() {
-            grid.innerHTML = '<p class="admin-loading">Laddar...</p>';
+            // Har vyn redan varit öppen visas de hämtade framsidorna medan nya hämtas
+            const shown = savedFiles.map(f => f.filename).join();
+            if (!shown) grid.innerHTML = '<p class="admin-loading">Laddar...</p>';
             try {
-                const res = await fetch('/list-saved');
-                savedFiles = await res.json();
-                countEl.textContent = savedFiles.length + ' st';
-                
+                savedFiles = await fetchSaved();
                 if (savedFiles.length === 0) {
+                    countEl.textContent = '0 st';
                     grid.innerHTML = '<p class="admin-empty">Inga sparade framsidor</p>';
-                    return;
+                } else if (savedFiles.map(f => f.filename).join() !== shown) {
+                    renderGrid();
                 }
-                renderGrid();
             } catch (e) {
-                grid.innerHTML = '<p class="admin-error">Kunde inte ladda sparade framsidor</p>';
+                if (!shown) grid.innerHTML = '<p class="admin-error">Kunde inte ladda sparade framsidor</p>';
             }
         }
+        
+        moreBtn.addEventListener('click', async function() {
+            moreBtn.disabled = true;
+            moreBtn.textContent = 'Hämtar...';
+            try {
+                savedFiles = savedFiles.concat(await fetchSaved(savedFiles[savedFiles.length - 1].mtime));
+                moreBtn.textContent = 'Visa fler';
+                renderGrid();
+            } catch (e) {
+                moreBtn.textContent = 'Kunde inte hämta fler. Försök igen';
+            }
+            moreBtn.disabled = false;
+        });
         
         // Render text view card - shows slot names and article headlines
         function renderTextCard(slots, groupName) {
@@ -723,6 +755,8 @@
         
         function renderGrid() {
             grid.classList.toggle('text-mode', isTextView);
+            countEl.textContent = hasMore ? `De ${savedFiles.length} senaste` : `${savedFiles.length} st`;
+            moreBtn.classList.toggle('hidden', !hasMore);
             
             grid.innerHTML = savedFiles.map((file, i) => {
                 const date = parseFilenameDate(file.filename);
